@@ -2,9 +2,11 @@ const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
 const mongoose = require('mongoose');
+require('dotenv').config(); // Loads variables from your .env file
 
 const app = express();
-// Use Environment Port for Cloud, 5000 for Local
+
+// Use process.env.PORT for deployment, defaults to 5000 locally
 const PORT = process.env.PORT || 5000;
 
 // --- Middleware ---
@@ -12,8 +14,8 @@ app.use(cors());
 app.use(bodyParser.json());
 
 // --- 1. MONGODB CONNECTION ---
-// Your specific connection string with password and Database name 'libraryDB'
-const MONGO_URI = "mongodb+srv://visisiva09_db_user:Vishwa123@cluster0.tzjizhv.mongodb.net/libraryDB?appName=Cluster0";
+// Pulls the connection string from your .env file
+const MONGO_URI = process.env.MONGO_URI;
 
 mongoose.connect(MONGO_URI)
     .then(() => console.log("✅ MongoDB Connected Successfully"))
@@ -25,7 +27,6 @@ const bookSchema = new mongoose.Schema({
     author: String,
     category: String,
     publishedYear: Number,
-    // Validation: Prevents negative stock at the database level
     availableCopies: { type: Number, min: [0, 'Stock cannot be negative'] } 
 });
 
@@ -44,9 +45,8 @@ app.get('/books', async (req, res) => {
         const { category, minYear } = req.query;
         let filter = {};
 
-        // Apply filters if they exist in the link
         if (category) filter.category = category;
-        if (minYear) filter.publishedYear = { $gt: parseInt(minYear) }; // $gt means Greater Than
+        if (minYear) filter.publishedYear = { $gt: parseInt(minYear) };
 
         const books = await Book.find(filter);
         res.json(books);
@@ -55,7 +55,7 @@ app.get('/books', async (req, res) => {
     }
 });
 
-// 2. INSERT 7 SAMPLE BOOKS (Seed)
+// 2. INSERT 7 SAMPLE BOOKS (Seed Data)
 app.post('/books/seed', async (req, res) => {
     const sampleBooks = [
         { title: "The Great Gatsby", author: "F. Scott Fitzgerald", category: "Fiction", publishedYear: 1925, availableCopies: 5 },
@@ -67,7 +67,7 @@ app.post('/books/seed', async (req, res) => {
         { title: "Rich Dad Poor Dad", author: "Robert Kiyosaki", category: "Finance", publishedYear: 1997, availableCopies: 0 }
     ];
     try {
-        await Book.deleteMany({}); // Optional: Clear old data first
+        await Book.deleteMany({}); 
         await Book.insertMany(sampleBooks);
         res.json({ message: "✅ 7 Books Inserted Successfully!" });
     } catch (err) {
@@ -86,11 +86,10 @@ app.post('/books', async (req, res) => {
     }
 });
 
-// 4. UPDATE STOCK (Handle + and -)
+// 4. UPDATE STOCK
 app.put('/books/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        // runValidators: true -> Ensures stock doesn't go below 0
         const updatedBook = await Book.findByIdAndUpdate(id, req.body, { new: true, runValidators: true });
 
         if (!updatedBook) return res.status(404).json({ error: "❌ Book not found" });
@@ -107,16 +106,6 @@ app.delete('/books/:id', async (req, res) => {
         res.json({ message: "Book deleted" });
     } catch (err) {
         res.status(500).json({ error: "Delete failed" });
-    }
-});
-
-// 6. CLEANUP (Remove books with 0 copies)
-app.delete('/books/cleanup/empty', async (req, res) => {
-    try {
-        const result = await Book.deleteMany({ availableCopies: 0 });
-        res.json({ message: `Deleted ${result.deletedCount} out-of-stock books.` });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
     }
 });
 
