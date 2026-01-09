@@ -5,7 +5,7 @@ function App() {
   const [error, setError] = useState("");
 
   // ✅ CONNECTED TO YOUR LIVE RENDER BACKEND
-  const API_URL = 'https://my-library-backend-tjaf.onrender.com/books';
+  const API_URL = 'https://library-book-management-system-7s83.onrender.com';
 
   // --- FETCH BOOKS ---
   const fetchBooks = (query = "") => {
